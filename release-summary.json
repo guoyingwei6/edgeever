@@ -1,26 +1,26 @@
 {
-  "version": "2.28.0",
+  "version": "2.31.1",
   "changes": {
     "en-US": [
-      "Preserve editable formulas, every gallery image, and animated images when copying rich text to platforms such as Zhihu, with ordinary images and Mermaid diagrams uploaded to the selected image host.",
-      "Add a rose red prose palette with dark mode support.",
-      "Keep the caret and image previews stable during uploads, and keep the gallery toolbar within the visible editor area.",
-      "Preserve punctuation and word boundaries in magazine covers.",
-      "Improve third-party note import entry points, platform logos, and guidance, with updated import documentation."
+      "Show a single Google Play update prompt on Android.",
+      "Identify oversized note bodies when an import exceeds the storage limit. Thanks to @sivdead in #871.",
+      "Keep the gallery toolbar open when clicking images in the editor.",
+      "Give the notebook list more space with a compact sidebar and a template shortcut in the new note menu.",
+      "Preserve local diagram and infographic edits when an earlier save finishes syncing."
     ],
     "zh-CN": [
-      "复制富文本到知乎等平台时，保留可编辑公式、图库全部图片和动图，并支持将普通图片与 Mermaid 图表上传到所选图床。",
-      "新增支持深色模式的玫瑰红正文配色。",
-      "修复图片上传时的光标与预览稳定性，并让图库工具栏保持在编辑器可见范围内。",
-      "修复杂志封面中的标点和英文单词断行。",
-      "优化第三方笔记导入入口、平台标识和操作提示，并更新导入指南。"
+      "Android 端只显示一次 Google Play 更新提示。",
+      "导入笔记正文超出存储上限时，明确提示失败原因。感谢 @sivdead 在 #871 中的贡献。",
+      "在编辑器中点击图库图片时，保持图库工具栏打开。",
+      "缩小笔记本侧栏顶部控件，为笔记本列表腾出更多空间，并可从新建笔记菜单使用模板。",
+      "较早的保存完成同步时，保留图表和信息图中尚未保存的本地编辑。"
     ],
     "ja": [
-      "知乎などへリッチテキストをコピーする際、編集可能な数式、ギャラリーの全画像、アニメーション画像を保持し、通常の画像とMermaid図を選択した画像ホストにアップロードできるようになりました。",
-      "ダークモードに対応したローズレッドの本文カラーパレットを追加しました。",
-      "画像アップロード中のカーソルとプレビューを安定させ、ギャラリーのツールバーをエディターの表示範囲内に保つよう修正しました。",
-      "雑誌風カバーの句読点と英単語の改行を修正しました。",
-      "他のノートアプリからのインポート画面、ロゴ、操作案内を改善し、ガイドを更新しました。"
+      "Android で Google Play の更新確認を 1 回だけ表示します。",
+      "インポートするノートの本文がストレージの上限を超えた場合に、原因を表示します。",
+      "エディターでギャラリー内の画像をクリックしても、ツールバーを開いたままにします。",
+      "サイドバーをコンパクトにしてノートブック一覧を広げ、新規ノートのメニューからテンプレートを使えるようにしました。",
+      "以前の保存内容の同期が完了したときに、図やインフォグラフィックの編集中の変更を保持します。"
     ]
   }
 }
