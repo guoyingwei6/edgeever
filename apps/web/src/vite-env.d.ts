@@ -136,9 +136,25 @@ interface EdgeEverDesktopBridge {
   appendStagedResource(id: string, bytes: ArrayBuffer): Promise<{ receivedBytes: number }>;
   completeStagedResource(id: string): Promise<{ id: string }>;
   abortStagedResource(id: string): Promise<void>;
-  listStagedResources(): Promise<Array<{ id: string; memoId: string; name: string; type: string; size: number }>>;
+  listStagedResources(): Promise<Array<{
+    id: string;
+    memoId: string;
+    name: string;
+    type: string;
+    size: number;
+    uploadSession?: {
+      uploadId: string;
+      resourceId: string;
+      uploadedBytes: number;
+      byteSize: number;
+    } | null;
+  }>>;
   listStagedResourceAliases?(memoId?: string): Promise<Array<{ id: string; memoId: string; resourceId: string }>>;
   recordStagedResourceAlias?(id: string, uploadedUrl: string): Promise<{ id: string; resourceId: string }>;
+  recordStagedResourceUploadSession?(
+    id: string,
+    uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null,
+  ): Promise<{ id: string; uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null }>;
   remapStagedResourceMemoIds?(mappings: Array<[string, string]>): Promise<{ updated: number }>;
   readStagedResource(id: string): Promise<{ name: string; type: string; bytes: Uint8Array }>;
   readStagedResourcePart(id: string, start: number, length: number): Promise<ArrayBuffer>;
@@ -170,6 +186,9 @@ interface EdgeEverDesktopBridge {
   readWeChatImportMedia?(importId: string, mediaId: string): Promise<{ filename: string; mimeType: string; bytes: Uint8Array }>;
   finishWeChatImport?(importId: string, success: boolean): Promise<void>;
   retryWeChatImport?(importId: string): Promise<boolean>;
+  wechatShareExtensionStatus?(): Promise<"enabled" | "check-settings" | "unavailable">;
+  claimWeChatShareSetup?(): Promise<boolean>;
+  openWeChatShareSettings?(): Promise<boolean>;
   listAcpAdapters?(): Promise<Array<{
     id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;
@@ -179,9 +198,13 @@ interface EdgeEverDesktopBridge {
     version?: string;
     managed?: boolean;
     updateError?: string;
+    customPath?: string;
+    antigravityMode?: "standalone" | "cli";
     authMethods?: Array<{ id: string; name: string }>;
   }>>;
+  setAcpAdapterMode?(mode: "standalone" | "cli"): Promise<boolean>;
   chooseAcpAdapterPath?(): Promise<string | null>;
+  clearAcpAdapterPath?(): Promise<boolean>;
   probeAcpAdapter?(input: { id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy"; path?: string }): Promise<{
     id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;

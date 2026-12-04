@@ -13,7 +13,7 @@ const REPOSITORY_WRANGLER_VALUES = {
   bucket_name: "edgeever-resources",
   preview_bucket_name: "edgeever-resources-preview",
 };
-const REPOSITORY_WRANGLER_SHA256 = "5d86ce3467cd0975e2c91cfefa26c214c369782ab92e85713f5afb9787b5c24e";
+const REPOSITORY_WRANGLER_SHA256 = "2b80f4dc526788f2c5c95d22b2ac80b10f2e684b23a0f20754511455f93b527f";
 
 const configValue = (config, key) => {
   const match = config.match(new RegExp(`^${key}\\s*=\\s*(?:"([^"]*)"|(true|false))`, "m"));
@@ -195,12 +195,18 @@ export const deployedWorkerSettings = (json) => {
   const sessionTtl = bindings.find((binding) =>
     binding?.name === "EDGE_EVER_SESSION_TTL_DAYS" && binding?.type === "plain_text"
   );
+  const communityRegistryUrls = bindings.filter((binding) =>
+    binding?.name === "EDGE_EVER_COMMUNITY_REGISTRY_URL" && binding?.type === "plain_text"
+  );
   return {
     r2BucketName: resources.length === 1 && typeof resources[0].bucket_name === "string"
       ? resources[0].bucket_name
       : undefined,
     authUsername: usernames.length === 1 && typeof usernames[0].text === "string"
       ? usernames[0].text
+      : undefined,
+    communityRegistryUrl: communityRegistryUrls.length === 1 && typeof communityRegistryUrls[0].text === "string"
+      ? communityRegistryUrls[0].text
       : undefined,
     sessionTtlDays: typeof sessionTtl?.text === "string" ? sessionTtl.text : undefined,
     authSecretNames: bindings.filter((binding) => binding?.type === "secret_text"

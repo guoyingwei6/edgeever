@@ -6,8 +6,14 @@ import {
 } from "./ai-direct-stream";
 import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
+import { createBackupRestoreEndpoints } from "./backup-restore-client";
 import { ApiRequestError, createRequestTransport, type EdgeEverClientRequestContext } from "./request-transport";
-import { createResourceTransfer, type ResourceResponse } from "./resource-transfer";
+import {
+  createResourceTransfer,
+  type ResourceUploadProgressOptions,
+  type ResourceResponse,
+} from "./resource-transfer";
+export type { ResourceUploadProgressOptions };
 
 import { createPluginCapabilities } from './plugin-capabilities';
 import type {
@@ -38,10 +44,9 @@ import type {
   LoginDeviceSession,
   InstanceUser,
   CreatedApiToken,
-  JsonBackupMemo,
-  JsonBackupNotebook,
-  JsonBackupAiPrompt,
   JsonBackupRevision,
+  BackupState,
+  BackupVersion,
   MemoDetail,
   MemoEditSession,
   MemoRevision,
@@ -153,7 +158,7 @@ export type InstanceRelease = {
 };
 
 export type MemoFilterMode = "all" | "tagged" | "untagged" | "pinned";
-export type MemoSortMode = "updated-desc" | "created-desc" | "title-asc" | "title-desc";
+export type MemoSortMode = "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
 
 export type ListNotebooksResponse = {
   notebooks: Notebook[];
@@ -354,6 +359,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
   const transport = createRequestTransport(options);
   const { getFetch, send, request, throwRequestError } = transport;
   const resources = createResourceTransfer(transport);
+  const backupRestore = createBackupRestoreEndpoints(transport, resources);
   // models.dev allows any origin, so it is read directly, never through the model relay (#652).
   const modelCatalogFetch = () => options.modelCatalogFetch === null ? undefined : options.modelCatalogFetch ?? globalThis.fetch;
   const providerFetch = (): typeof fetch => async (url, init) => {
@@ -1016,9 +1022,10 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return request<SyncBootstrapResponse>(`/api/v1/sync/bootstrap${suffix}`);
     },
 
-    syncChanges: (params: { cursor: number; limit?: number }) => {
+    syncChanges: (params: { cursor: number; limit?: number; tableRecords?: boolean }) => {
       const search = new URLSearchParams({ cursor: String(params.cursor) });
       if (params.limit) search.set("limit", String(params.limit));
+      if (params.tableRecords) search.set("tableRecords", "1");
       return request<SyncChangesResponse>(`/api/v1/sync/changes?${search.toString()}`);
     },
 
@@ -1049,6 +1056,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     deleteNotebook: (notebookId: string) =>
       request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}`, {
         method: "DELETE",
+      }),
+
+    trashNotebook: (notebookId: string) =>
+      request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/trash`, {
+        method: "POST",
       }),
 
     restoreNotebook: (notebookId: string) =>
@@ -1185,10 +1197,14 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       body: JSON.stringify(payload),
     }),
 
-    useTemplate: (templateId: string, notebookId: string, locale?: string) =>
+    useTemplate: (templateId: string, notebookId: string, locale?: string, timeZone?: string) =>
       request<MemoResponse>(`/api/v1/templates/${encodeURIComponent(templateId)}/use`, {
         method: "POST",
-        body: JSON.stringify(locale ? { notebookId, locale } : { notebookId }),
+        body: JSON.stringify({
+          notebookId,
+          ...(locale ? { locale } : {}),
+          ...(timeZone ? { timeZone } : {}),
+        }),
       }),
 
     deleteTemplate: (templateId: string) =>
@@ -1388,6 +1404,16 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify({}),
       }),
 
+    tableRecordChanges: (memoId: string, payload: { since: number; through?: number; after?: import("@edgeever/shared").TableChangeCursor }) =>
+      request<import("@edgeever/shared").TableChangesPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/changes`, {
+        method: "POST", body: JSON.stringify(payload),
+      }),
+
+    updateTableRecords: (memoId: string, payload: import("@edgeever/shared").TableRowMutation) =>
+      request<{ receipt: import("@edgeever/shared").TableRowReceipt }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/records`, {
+        method: "PATCH", body: JSON.stringify(payload),
+      }),
+
     listMemoRevisions: (memoId: string) => request<ListMemoRevisionsResponse>(`/api/v1/memos/${encodeURIComponent(memoId)}/revisions`),
 
     restoreMemoRevision: (memoId: string, revisionId: string) =>
@@ -1431,26 +1457,16 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return request<JsonBackupPage>(`/api/v1/backups/json?${search}`);
     },
 
-    restoreJsonNotebooks: (notebooks: JsonBackupNotebook[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/notebooks", {
-        method: "POST",
-        body: JSON.stringify({ notebooks }),
-      }),
+    getJsonBackupState: () => request<BackupState>("/api/v1/backups/state"),
 
-    restoreJsonMemos: (memos: JsonBackupMemo[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/memos", {
-        method: "POST",
-        body: JSON.stringify({ memos }),
-      }),
+    getJsonBackupData: <T>(version: BackupVersion, query: Record<string, string>) => {
+      const search = new URLSearchParams({ ...query, identity: version.identity, revision: version.backupRevision });
+      return request<T>(`/api/v1/backups/data?${search}`);
+    },
 
-    restoreJsonAiPrompts: (prompts: JsonBackupAiPrompt[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/ai-prompts", {
-        method: "POST",
-        body: JSON.stringify({ prompts }),
-      }),
-
-    createJsonResourceRestoreSink: resources.createJsonResourceRestoreSink,
-    restoreJsonResource: resources.restoreJsonResource,
+    ...backupRestore,
+    getResourceMetadata: resources.getResourceMetadata,
+    getResourceUploadStatus: resources.getResourceUploadStatus,
     getResourceResponse: resources.getResourceResponse,
     getResourceBlob: resources.getResourceBlob,
 
@@ -1494,6 +1510,24 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         bytes: await response.arrayBuffer(),
         signatureBase64: response.headers.get("x-edgeever-community-registry-signature") ?? "",
       };
+    },
+
+    getCommunityPluginStats: async () => {
+      const { context, response } = await send("/api/v1/plugins/community-stats", undefined, { setJsonContentType: false });
+      if (response.status === 404) return null;
+      if (!response.ok) await throwRequestError(context, response, "Community plugin stats request failed");
+      return response.json() as Promise<unknown>;
+    },
+
+    getGithubPluginSubmissionMetadata: async (owner: string, repository: string, releaseTag: string) => {
+      const path = `/api/v1/plugins/github/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/releases/tags/${encodeURIComponent(releaseTag)}/submission-metadata`;
+      const { context, response } = await send(path, undefined, { setJsonContentType: false });
+      if (response.status === 404) return null;
+      if (!response.ok) await throwRequestError(context, response, "GitHub plugin submission metadata request failed");
+      return response.json() as Promise<{
+        licenseSpdx: string | null;
+        sourceRevision: string | null;
+      }>;
     },
 
     getGithubPluginRelease: async (owner: string, repository: string, releaseTag: string) => {
